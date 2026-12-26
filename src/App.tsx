@@ -1,108 +1,55 @@
 import { useEffect, useRef, useState } from "react";
 import "./App.css";
 
-type Exhibit = {
-  label: string;
-  title: string;
-  subtitle: string;
+type Frame = {
   image: string;
-  summary: string;
-  points: string[];
-  contact?: boolean;
+  label: string;
+  card: string | null; // null = intro frame, no card
 };
 
-const EMAIL = "theharshitroy.in@gmail.com";
-
-const EXHIBITS: Exhibit[] = [
-  {
-    label: "01 / WHO I AM",
-    title: "Harshit Kaundilya",
-    subtitle: "Sales • Copywriting • Positioning",
-    image: "/frame-1.png",
-    summary:
-      "I help businesses get found locally, turn organic attention into leads, and write clear copy that moves people to take action. Based in Patna, Bihar.",
-    points: [
-      "Writing: Copywriting, Blog & Campaign Copy",
-      "Design & CMS: Figma, Canva, CapCut, WordPress",
-      "AI Tools: ChatGPT, Claude AI, Arena AI/image",
-      "Analytics: MS Excel, Google Search Console (GSC), Semrush",
-    ],
-  },
-  {
-    label: "02 / EXP — CURRENT",
-    title: "Chapterfeed Learning Space Pvt Ltd",
-    subtitle: "Digital Marketing Executive • March 2026 – Present",
-    image: "/frame-2.png",
-    summary:
-      "Driving local visibility, organic social trust, and lead conversion for an educational institute without relying on paid ads.",
-    points: [
-      "Manage GMB and local search presence so nearby students and parents can find the institute.",
-      "Plan and publish organic social media content to build trust and awareness.",
-      "Create clear stage-by-stage CTAs (follow, enquire, book a demo, visit).",
-      "Follow up with leads and enquiries to move them from interest to action.",
-    ],
-  },
-  {
-    label: "03 / EXP — 2025",
-    title: "Webzyro Technologies",
-    subtitle: "Content Marketing Executive • Jan 2025 – Sept 2025",
-    image: "/frame-3.png",
-    summary:
-      "Helped small businesses rank higher on Google and convert local searchers with SEO content, GMB optimization, and clean creatives.",
-    points: [
-      "Managed and optimized GMB profiles—updating info, responding to reviews, and boosting engagement.",
-      "Created SEO-focused content to help small businesses rank on targeted keywords in Google SERPs.",
-      "Used ChatGPT daily with structured prompts for customer-focused content ideation.",
-      "Designed creatives in Figma and Canva optimized for clarity, readability, and strong CTAs.",
-    ],
-  },
-  {
-    label: "04 / EXP — 2024",
-    title: "Elysian Corptech",
-    subtitle: "Digital Marketing Intern • July 2024 – Jan 2025",
-    image: "/frame-4.png",
-    summary:
-      "Built foundational B2B content, keyword research, and persuasive email copywriting experience.",
-    points: [
-      "Wrote B2B blogs addressing real industry pain points.",
-      "Conducted keyword research using AnswerThePublic for LinkedIn ad campaigns and blogs.",
-      "Applied the AIDA framework (Attention, Interest, Desire, Action) for email marketing campaigns.",
-    ],
-  },
-  {
-    label: "05 / EDUCATION",
-    title: "Academic Background",
-    subtitle: "Patliputra University • Gyan Niketan",
-    image: "/frame-5.png",
-    summary: "Commerce graduate based in Patna, Bihar.",
-    points: [
-      "Bachelor of Commerce — Patliputra University (Sept 2020 – July 2023)",
-      "12th Class (Intermediate) — Gyan Niketan (April 2019 – May 2020)",
-      "10th Class (Matriculation) — Gyan Niketan (April 2017 – May 2018)",
-    ],
-  },
-  {
-    label: "06 / CONTACT",
-    title: "Let's Talk",
-    subtitle: "Available for roles, copywriting & growth work",
-    image: "/frame-6.png",
-    summary: "Reach out directly via email.",
-    points: [],
-    contact: true,
-  },
+const FRAMES: Frame[] = [
+  { image: "/frame-1.png", label: "01 / WHO I AM", card: null },
+  { image: "/frame-2.png", label: "02 / EXP — CURRENT", card: "/card-2.png" },
+  { image: "/frame-3.png", label: "03 / EXP — 2025", card: "/card-3.png" },
+  { image: "/frame-4.png", label: "04 / EXP — 2024", card: "/card-4.png" },
+  { image: "/frame-5.png", label: "05 / EDUCATION", card: "/card-5.png" },
+  { image: "/frame-6.png", label: "06 / CONTACT", card: "/card-6.png" },
 ];
+
+const POINT_MS = 1500; // how long the pointing pose lasts after he arrives
+const SPRITE_RATIO = 150 / 338; // width / height of one walk pose
+
+const INTRO = {
+  label: "01 / WHO I AM",
+  title: "Harshit Kaundilya",
+  subtitle: "Sales • Copywriting • Positioning",
+  summary:
+    "I help businesses get found locally, turn organic attention into leads, and write clear copy that moves people to take action. Based in Patna, Bihar.",
+  points: [
+    "Writing: Copywriting, Blog & Campaign Copy",
+    "Design & CMS: Figma, Canva, CapCut, WordPress",
+    "AI Tools: ChatGPT, Claude AI, Arena AI/image",
+    "Analytics: MS Excel, Google Search Console (GSC), Semrush",
+  ],
+};
 
 export default function App() {
   const spaceRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
+  const avatarRef = useRef<HTMLDivElement>(null);
   const lastY = useRef(0);
   const stopTimer = useRef<number | null>(null);
+  const pointTimer = useRef<number | null>(null);
+  const lastHere = useRef<number>(-1);
 
   const [lightsOn, setLightsOn] = useState(false);
   const [litIndex, setLitIndex] = useState(0);
-  const [openIndex, setOpenIndex] = useState<number | null>(null);
+  const [activeCard, setActiveCard] = useState<number | null>(null);
   const [walking, setWalking] = useState(false);
+  const [pointing, setPointing] = useState(false);
   const [facingLeft, setFacingLeft] = useState(false);
+  const [introOpen, setIntroOpen] = useState(false);
+
   useEffect(() => {
     let frame = 0;
 
@@ -110,30 +57,61 @@ export default function App() {
       frame = 0;
       const space = spaceRef.current;
       const track = trackRef.current;
-      if (!space || !track) return;
+      const avatar = avatarRef.current;
+      if (!space || !track || !avatar) return;
 
       const y = window.scrollY;
       const maxY = Math.max(1, space.offsetHeight - window.innerHeight);
       const progress = Math.min(1, Math.max(0, y / maxY));
 
-      const maxX = Math.max(0, track.scrollWidth - window.innerWidth);
-      track.style.transform = `translate3d(${-progress * maxX}px, 0, 0)`;
+      // His x position, from the standing pose width so it doesn't shift when he points.
+      const ar = avatar.getBoundingClientRect();
+      const charX = ar.left + (ar.height * SPRITE_RATIO) / 2;
 
-      const center = window.innerWidth / 2;
-      let best = 0;
-      let bestDist = Infinity;
-      Array.from(track.children).forEach((child, i) => {
-        const r = (child as HTMLElement).getBoundingClientRect();
-        const dist = Math.abs(r.left + r.width / 2 - center);
-        if (dist < bestDist) {
-          bestDist = dist;
-          best = i;
+      // Scroll the gallery until the LAST frame's centre reaches him,
+      // so every frame, including Contact, can pass in front of him.
+      const slots = Array.from(track.children) as HTMLElement[];
+      const lastSlot = slots[slots.length - 1];
+      const lastCenter = lastSlot.offsetLeft + lastSlot.offsetWidth / 2;
+      const travel = Math.max(0, lastCenter - charX);
+      track.style.transform = `translate3d(${-progress * travel}px, 0, 0)`;
+
+      // Each frame's box on screen (after the move above).
+      const boxes = slots.map((child) => {
+        const btn = child.querySelector(".frame") as HTMLElement | null;
+        return (btn ?? child).getBoundingClientRect();
+      });
+
+      // Frame closest to him (drives the lit lamp).
+      let nearest = 0;
+      let nearestDist = Infinity;
+      boxes.forEach((b, i) => {
+        const d = Math.abs(b.left + b.width / 2 - charX);
+        if (d < nearestDist) {
+          nearestDist = d;
+          nearest = i;
         }
       });
-      setLitIndex(best);
+      setLitIndex(nearest);
+
+      // He is "at" a card frame whenever his position is inside that frame's box.
+      const here = FRAMES.findIndex(
+        (f, i) => f.card !== null && charX >= boxes[i].left && charX <= boxes[i].right
+      );
+      setActiveCard(here === -1 ? null : here);
+
+      // Entering a card frame: point once. Leaving all card frames: reset.
+      if (here !== lastHere.current) {
+        lastHere.current = here;
+        if (here !== -1) {
+          setPointing(true);
+          if (pointTimer.current) window.clearTimeout(pointTimer.current);
+          pointTimer.current = window.setTimeout(() => setPointing(false), POINT_MS);
+        }
+      }
 
       if (y !== lastY.current) {
-                setFacingLeft(y < lastY.current);
+        setFacingLeft(y < lastY.current);
         lastY.current = y;
         setWalking(true);
         if (stopTimer.current) window.clearTimeout(stopTimer.current);
@@ -154,17 +132,14 @@ export default function App() {
       window.removeEventListener("resize", onChange);
       cancelAnimationFrame(frame);
       if (stopTimer.current) window.clearTimeout(stopTimer.current);
+      if (pointTimer.current) window.clearTimeout(pointTimer.current);
     };
   }, []);
 
   useEffect(() => {
-    if (openIndex === null) return;
+    if (!introOpen) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpenIndex(null);
-      if (e.key === "ArrowRight")
-        setOpenIndex((i) => (i === null ? i : Math.min(EXHIBITS.length - 1, i + 1)));
-      if (e.key === "ArrowLeft")
-        setOpenIndex((i) => (i === null ? i : Math.max(0, i - 1)));
+      if (e.key === "Escape") setIntroOpen(false);
     };
     document.body.style.overflow = "hidden";
     window.addEventListener("keydown", onKey);
@@ -172,9 +147,7 @@ export default function App() {
       document.body.style.overflow = "";
       window.removeEventListener("keydown", onKey);
     };
-  }, [openIndex]);
-
-  const active = openIndex !== null ? EXHIBITS[openIndex] : null;
+  }, [introOpen]);
 
   return (
     <div className={`room ${lightsOn ? "lights-on" : "lights-off"}`}>
@@ -195,66 +168,60 @@ export default function App() {
           </header>
 
           <div className="track" ref={trackRef}>
-            {EXHIBITS.map((e, i) => (
-              <div key={e.title} className={`slot ${i === litIndex ? "lit" : ""}`}>
-                <div className="lamp" />
+            {FRAMES.map((f, i) => (
+<div
+  key={f.image}
+  className={`slot ${i === litIndex ? "lit" : ""} ${activeCard === i ? "card-open" : ""}`}
+>                 <div className="lamp" />
                 <button
                   className="frame"
-                  onClick={() => setOpenIndex(i)}
-                  aria-label={`Open ${e.title}`}
+                  onClick={() => {
+                    if (f.card === null) setIntroOpen(true);
+                  }}
+                  aria-label={f.label}
                 >
-                  <img src={e.image} alt={e.title} draggable={false} />
+                  <img src={f.image} alt="" draggable={false} />
                 </button>
-                <span className="slot-label">{e.label}</span>
+                {activeCard === i && f.card && (
+                  <div className="card-reveal">
+                    <img src={f.card} alt="" draggable={false} />
+                  </div>
+                )}
+                <span className="slot-label">{f.label}</span>
               </div>
             ))}
           </div>
 
-<div className={`avatar ${walking ? "walking" : ""} ${facingLeft ? "facing-left" : ""}`}>
-  <div className="sprite" />
-</div>        </div>
+          <div
+            ref={avatarRef}
+            className={`avatar ${walking ? "walking" : ""} ${pointing ? "pointing" : ""} ${
+              facingLeft ? "facing-left" : ""
+            }`}
+          >
+            {pointing ? (
+              <img className="point-img" src="/point.png" alt="" draggable={false} />
+            ) : (
+              <div className="sprite" />
+            )}
+          </div>
+        </div>
       </div>
 
-      {active && openIndex !== null && (
-        <div className="backdrop" onClick={() => setOpenIndex(null)}>
-          <div
-            className="modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="exhibit-title"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button className="close" onClick={() => setOpenIndex(null)} aria-label="Close">
+      {introOpen && (
+        <div className="backdrop" onClick={() => setIntroOpen(false)}>
+          <div className="modal" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+            <button className="close" onClick={() => setIntroOpen(false)} aria-label="Close">
               ×
             </button>
-            <img className="modal-img" src={active.image} alt="" />
-            <p className="modal-label">{active.label}</p>
-            <h2 id="exhibit-title">{active.title}</h2>
-            <p className="modal-sub">{active.subtitle}</p>
-            <p>{active.summary}</p>
-            {active.points.length > 0 && (
-              <ul>
-                {active.points.map((p) => (
-                  <li key={p}>{p}</li>
-                ))}
-              </ul>
-            )}
-            {active.contact && (
-              <a className="mail" href={`mailto:${EMAIL}`}>
-                {EMAIL}
-              </a>
-            )}
-            <div className="modal-nav">
-              <button disabled={openIndex === 0} onClick={() => setOpenIndex(openIndex - 1)}>
-                ← Previous
-              </button>
-              <button
-                disabled={openIndex === EXHIBITS.length - 1}
-                onClick={() => setOpenIndex(openIndex + 1)}
-              >
-                Next →
-              </button>
-            </div>
+            <p className="modal-label">{INTRO.label}</p>
+            <h2>{INTRO.title}</h2>
+            <p className="modal-sub">{INTRO.subtitle}</p>
+            <p>{INTRO.summary}</p>
+            <ul>
+              {INTRO.points.map((p) => (
+                <li key={p}>{p}</li>
+              ))}
+            </ul>
           </div>
         </div>
       )}
