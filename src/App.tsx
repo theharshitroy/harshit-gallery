@@ -42,7 +42,7 @@ export default function App() {
   const pointTimer = useRef<number | null>(null);
   const lastHere = useRef<number>(-1);
 
-  const [lightsOn, setLightsOn] = useState(false);
+  const [lightsOn, setLightsOn] = useState(true);
   const [litIndex, setLitIndex] = useState(0);
   const [activeCard, setActiveCard] = useState<number | null>(null);
   const [walking, setWalking] = useState(false);
