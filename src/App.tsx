@@ -68,7 +68,7 @@ export default function App() {
   const dragRef = useRef({ active: false, dragged: false, startX: 0, startY: 0, origin: 0 });
   const modalIdxRef = useRef<number | null>(null);
 
-  const [lightsOn, setLightsOn] = useState(true);
+  const [lightsOn, setLightsOn] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
   const [progressPct, setProgressPct] = useState(0);
   const [walking, setWalking] = useState(false);
