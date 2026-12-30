@@ -1236,9 +1236,9 @@ export default function App() {
         {/* Dedicated floor lane using Harshit's real custom voxel sprites */}
         <div className="avatar-lane" aria-hidden="true">
           <div
-            className={`avatar ${walking ? "is-walking" : ""} ${pointing ? "pointing" : ""} ${
-              facingLeft ? "facing-left" : ""
-            }`}
+                      className={`avatar ${walking ? "is-walking" : ""} ${
+              pointing && !walking ? "pointing" : ""
+            } ${facingLeft ? "facing-left" : ""}`}
             style={{ "--avatar-offset": `${avatarOffset}px` } as React.CSSProperties}
           >
             {pointing && !walking ? (
